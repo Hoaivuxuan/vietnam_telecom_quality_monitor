@@ -1,0 +1,6 @@
+# Ảnh để spark-submit trên cluster (script được copy vào image).
+FROM apache/spark:3.5.3-java17-python3
+USER root
+COPY bronze_to_silver.py /app/bronze_to_silver.py
+RUN chmod 644 /app/bronze_to_silver.py
+USER spark

@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: dim_station
+    columns:
+      - name: station_id
+        tests:
+          - unique
+          - not_null
+      - name: network_type
+        tests:
+          - accepted_values:
+              values: ["4G", "5G"]
+
+  - name: dim_time
+    columns:
+      - name: time_hour
+        tests:
+          - unique
+          - not_null
+
+  - name: fact_kpi
+    columns:
+      - name: avg_latency_ms
+        tests:
+          - dbt_utils.expression_is_true:
+              expression: ">= 0"
+      - name: pct_degraded
+        tests:
+          - dbt_utils.expression_is_true:
+              expression: "BETWEEN 0 AND 100"
+      - name: event_count
+        tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              expression: "> 0"

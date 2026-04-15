@@ -1,0 +1,31 @@
+# Bí mật / môi trường cục bộ
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.venv/
+venv/
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Logs & dữ liệu tạm
+*.log
+logs/
+tmp/
+*.sqlite3
+
+# Airflow / Spark runtime (nếu có mount cục bộ)
+airflow/logs/

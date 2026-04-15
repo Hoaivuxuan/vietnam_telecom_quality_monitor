@@ -1,0 +1,12 @@
+telecom_monitor:
+  target: prod
+  outputs:
+    prod:
+      type: postgres
+      host: "{{ env_var('PG_HOST', 'postgres') }}"
+      port: 5432
+      user: "{{ env_var('PG_USER', 'telecom') }}"
+      password: "{{ env_var('PG_PASSWORD', 'telecom123') }}"
+      dbname: telecom_dw
+      schema: gold
+      threads: 4

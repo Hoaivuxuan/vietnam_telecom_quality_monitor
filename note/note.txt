@@ -1,0 +1,5 @@
+Host: postgres
+Port: 5432
+User: telecom
+Password: telecom123
+Database: telecom_dw
