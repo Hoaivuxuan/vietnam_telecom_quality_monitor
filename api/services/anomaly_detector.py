@@ -33,28 +33,28 @@ async def detect_anomalies(db: AsyncSession) -> list[dict]:
         if is_low_threshold:
             severity_expr = f"""
                 CASE
-                    WHEN {rule.metric} <= :critical THEN 'CRITICAL'
-                    WHEN {rule.metric} <= :warning  THEN 'WARNING'
+                    WHEN {rule.metric} <= CAST(:critical AS DOUBLE PRECISION) THEN 'CRITICAL'
+                    WHEN {rule.metric} <= CAST(:warning AS DOUBLE PRECISION)  THEN 'WARNING'
                 END
             """
-            filter_expr = f"{rule.metric} <= :warning"
+            filter_expr = f"{rule.metric} <= CAST(:warning AS DOUBLE PRECISION)"
         else:
             severity_expr = f"""
                 CASE
-                    WHEN {rule.metric} >= :critical THEN 'CRITICAL'
-                    WHEN {rule.metric} >= :warning  THEN 'WARNING'
+                    WHEN {rule.metric} >= CAST(:critical AS DOUBLE PRECISION) THEN 'CRITICAL'
+                    WHEN {rule.metric} >= CAST(:warning AS DOUBLE PRECISION)  THEN 'WARNING'
                 END
             """
-            filter_expr = f"{rule.metric} >= :warning"
+            filter_expr = f"{rule.metric} >= CAST(:warning AS DOUBLE PRECISION)"
 
         sql = text(f"""
             SELECT
                 station_id,
                 province,
                 NOW()               AS detected_at,
-                :anomaly_type       AS anomaly_type,
+                CAST(:anomaly_type AS TEXT)             AS anomaly_type,
                 {rule.metric}       AS metric_value,
-                :warning            AS threshold,
+                CAST(:warning AS DOUBLE PRECISION)      AS threshold,
                 {severity_expr}     AS severity
             FROM gold.fact_kpi
             WHERE date_day >= CURRENT_DATE - 1

@@ -1,8 +1,8 @@
 # Vietnam Telecom Quality Monitor
 
-End-to-end data platform giám sát chất lượng mạng viễn thông di động (4G/5G), mô phỏng hệ thống thực tế của các nhà mạng Việt Nam. Xây dựng trên kiến trúc **Medallion Lakehouse** với pipeline streaming + batch đầy đủ.
+End-to-end data platform for monitoring mobile telecom network quality (4G/5G), modeled after real-world systems used by Vietnamese carriers. Built on a **Medallion Lakehouse** architecture with full streaming and batch pipelines.
 
-> **Mục tiêu dự án:** Thể hiện năng lực Data Engineering full stack — ingestion, transformation, serving và cảnh báo — trên **môi trường Docker self-hosted** (phù hợp lab/portfolio; triển khai production cần hardening bảo mật, secret management và giám sát thêm).
+> **Project goal:** Demonstrate full-stack Data Engineering capabilities — ingestion, transformation, serving, and alerting — in a **self-hosted Docker** environment (suitable for labs/portfolios; production deployments require additional security hardening, secret management, and monitoring).
 
 ---
 
@@ -25,12 +25,12 @@ BTS Simulator (Python)
       FastAPI              Superset
    REST + Swagger         Dashboard
          │
-         ▼ (≥1 anomaly CRITICAL theo rule SQL)
+         ▼ (≥1 CRITICAL anomaly per SQL rule)
     Telegram Bot
-         (alert, nếu đã cấu hình token)
+         (alert, if token is configured)
 
 Orchestration: Apache Airflow DAG (daily 02:00 UTC)
-Deployment:    Docker Compose (mạng `telecom_monitor_net`)
+Deployment:    Docker Compose (network `telecom_monitor_net`)
 ```
 
 ## Tech Stack
@@ -67,16 +67,16 @@ Bronze (raw NDJSON)
     → dbt tests: not_null, unique, range checks
 ```
 
-DAG `medallion_pipeline` chạy bước PySpark với `SPARK_MASTER=local[*]` **bên trong container Airflow**. Các service `spark-master` / `spark-worker` trong Compose phục vụ chạy tay `spark-submit` (xem mục pipeline thủ công), không được DAG gọi mặc định.
+The `medallion_pipeline` DAG runs the PySpark step with `SPARK_MASTER=local[*]` **inside the Airflow container**. The `spark-master` / `spark-worker` services in Compose are for manual `spark-submit` runs (see the manual pipeline section); they are not invoked by the DAG by default.
 
 ### Serving layer
 ```
 Gold layer → FastAPI (/kpi, /stations, /anomalies)
-           → Superset (dashboard tự cấu hình trên Postgres `telecom_dw`)
-           → Telegram: khi GET /anomalies/ phát hiện ít nhất một bản ghi severity CRITICAL
-             (rule: high_latency, packet_loss, low_throughput trên gold.fact_kpi)
-           → GET /kpi/degraded?threshold_pct=… — danh sách trạm theo pct_degraded (mặc định 10%),
-             dùng cho báo cáo; không tự gửi Telegram
+           → Superset (dashboard configured against Postgres `telecom_dw`)
+           → Telegram: when GET /anomalies/ finds at least one CRITICAL record
+             (rules: high_latency, packet_loss, low_throughput on gold.fact_kpi)
+           → GET /kpi/degraded?threshold_pct=… — stations by pct_degraded (default 10%),
+             for reporting; does not send Telegram automatically
 ```
 
 ## Medallion Architecture
@@ -140,32 +140,32 @@ PostgreSQL (Gold)
 | Throughput 5G (Mbps) | 100–300 | < 80 | Normal |
 | Signal strength (dBm) | -90 to -50 | — | Uniform |
 
-5% xác suất mỗi trạm vào trạng thái "degraded" tại bất kỳ thời điểm nào, tạo dữ liệu anomaly realistic cho dashboard và rule-based alert.
+There is a 5% probability per station of entering a "degraded" state at any time, producing realistic anomaly data for the dashboard and rule-based alerts.
 
 ## API Endpoints
 
-| Method | Endpoint | Mô tả |
-|--------|----------|-------|
+| Method | Endpoint | Description |
+|--------|----------|-------------|
 | GET | `/health` | System health check |
-| GET | `/kpi/summary` | KPI theo date range, filter tỉnh/loại mạng |
-| GET | `/kpi/station/{id}` | Lịch sử KPI một trạm |
-| GET | `/kpi/degraded` | Trạm có `pct_degraded` cao (query param `threshold_pct`, mặc định 10%) |
-| GET | `/stations/` | Danh sách tất cả trạm BTS |
-| GET | `/anomalies/` | Quét anomaly trên Gold (giờ gần nhất), có CRITICAL thì enqueue gửi Telegram |
-| POST | `/anomalies/test-alert` | Gửi tin test Telegram (chỉ dùng trong môi trường tin cậy) |
+| GET | `/kpi/summary` | KPIs by date range, filter by province/network type |
+| GET | `/kpi/station/{id}` | KPI history for one station |
+| GET | `/kpi/degraded` | Stations with high `pct_degraded` (query param `threshold_pct`, default 10%) |
+| GET | `/stations/` | List all BTS stations |
+| GET | `/anomalies/` | Scan anomalies on Gold (latest hour); if CRITICAL exists, enqueue Telegram send |
+| POST | `/anomalies/test-alert` | Send a test Telegram message (trusted environments only) |
 
 Swagger UI: `http://localhost:8000/docs`
 
-## Cổng dịch vụ (host)
+## Service ports (host)
 
-| Dịch vụ | Cổng host | Ghi chú |
-|---------|-----------|---------|
+| Service | Host port | Notes |
+|---------|-----------|-------|
 | FastAPI | 8000 | API + `/docs` |
-| Kafka UI | 8080 | Tùy chọn: `docker compose up -d kafka-ui` |
+| Kafka UI | 8080 | Optional: `docker compose up -d kafka-ui` |
 | Schema Registry | 8081 | |
-| Airflow Web UI | 8082 | user/pass mặc định trong `docker-compose` |
+| Airflow Web UI | 8082 | Default user/password in `docker-compose` |
 | KSQLDB | 8088 | REST / CLI |
-| Superset | **8089** | Map `8089→8088` trong compose riêng; **không** dùng 8088 cho Superset |
+| Superset | **8089** | Maps `8089→8088` in a separate compose file; do **not** use 8088 for Superset |
 | MinIO API / Console | 9000 / 9001 | |
 | PostgreSQL | 5432 | |
 | pgAdmin | 5051 | |
@@ -174,78 +174,78 @@ Swagger UI: `http://localhost:8000/docs`
 
 ### Prerequisites
 - Docker & Docker Compose v2+
-- 8GB RAM (khuyến nghị), 4 CPU cores
-- Linux host (hoặc VM tương đương)
+- 8GB RAM (recommended), 4 CPU cores
+- Linux host (or equivalent VM)
 
-### 1. Clone và cấu hình
+### 1. Clone and configure
 
 ```bash
 git clone <repository-url> vietnam_telecom_quality_monitor
 cd vietnam_telecom_quality_monitor
 ```
 
-Tạo file **`.env`** ở thư mục gốc (Compose tự đọc để substitute biến). Tối thiểu cho cảnh báo Telegram khi chạy service `api`:
+Create a **`.env`** file at the repository root (Compose substitutes variables from it). Minimum for Telegram alerts when running the `api` service:
 
 ```bash
-# .env — ví dụ
+# .env — example
 TELEGRAM_TOKEN=your_bot_token
 TELEGRAM_CHAT_ID=your_chat_id
 ```
 
-Có thể thêm biến `KAFKA_BROKER`, `SCHEMA_REGISTRY_URL`, … nếu chạy simulator/consumer **ngoài** Docker và trỏ về `localhost` (xem comment trong `.env` mẫu trong repo).
+You can add `KAFKA_BROKER`, `SCHEMA_REGISTRY_URL`, etc. if you run the simulator/consumer **outside** Docker and point them at `localhost` (see comments in the sample `.env` in the repo).
 
-### 2. Khởi động stack
+### 2. Start the stack
 
 ```bash
-# Phase 1: Streaming + áp dụng ksql/init.sql tự động (ksql-init chạy một lần)
+# Phase 1: Streaming + apply ksql/init.sql automatically (ksql-init runs once)
 docker compose up -d zookeeper kafka schema-registry ksqldb-server ksql-init simulator
 
-# Phase 2: Storage + consumer + Spark (tuỳ theo nhu cầu spark-submit tay)
+# Phase 2: Storage + consumer + Spark (for manual spark-submit as needed)
 docker compose up -d minio spark-master spark-worker postgres bronze-consumer
-# spark-master/worker: dùng khi chạy spark-submit tay; DAG mặc định dùng PySpark local[*] trong Airflow
+# spark-master/worker: for manual spark-submit; the default DAG uses PySpark local[*] in Airflow
 
-# Phase 3: API + Airflow + Superset (Superset dùng network external trùng compose gốc)
+# Phase 3: API + Airflow + Superset (Superset uses an external network matching the main compose)
 docker compose up -d api airflow-webserver airflow-scheduler
 docker compose -f superset/docker-compose-superset.yml up -d
 ```
 
-Nếu `ksql-init` đã chạy xong trước đó và bạn chỉnh `ksql/init.sql`, hãy chạy lại thủ công:
+If `ksql-init` already completed and you changed `ksql/init.sql`, re-run manually:
 
 ```bash
 docker compose run --rm ksqldb-init
-# hoặc
+# or
 docker compose exec ksqldb-cli ksql http://ksqldb-server:8088 -f /etc/ksqldb/init.sql
 ```
 
-### 3. Kiểm tra hệ thống
+### 3. Verify the system
 
 ```bash
 # Kafka / KSQL
 docker compose exec ksqldb-cli ksql http://ksqldb-server:8088
-# Trong KSQL CLI: SELECT * FROM bts_kpi_enriched EMIT CHANGES LIMIT 5;
+# In KSQL CLI: SELECT * FROM bts_kpi_enriched EMIT CHANGES LIMIT 5;
 
 # MinIO Console
-# http://localhost:9001 — minioadmin / minioadmin (mặc định demo)
+# http://localhost:9001 — minioadmin / minioadmin (default demo)
 
 curl -s http://localhost:8000/health
 
-# Superset — lưu ý cổng 8089 (8088 là KSQLDB)
-# http://localhost:8089 — admin / admin (tạo bởi compose Superset)
+# Superset — note port 8089 (8088 is KSQLDB)
+# http://localhost:8089 — admin / admin (created by Superset compose)
 
 # Airflow
-# http://localhost:8082 — admin / admin (tạo bởi airflow-init)
+# http://localhost:8082 — admin / admin (created by airflow-init)
 ```
 
-### 4. Pipeline batch thủ công
+### 4. Manual batch pipeline
 
 ```bash
-# Bronze → Silver (PySpark trên worker — ví dụ ngày hôm qua, GNU date)
+# Bronze → Silver (PySpark on worker — example: yesterday, GNU date)
 docker compose exec spark-worker spark-submit \
   --master spark://spark-master:7077 \
   --packages org.apache.hadoop:hadoop-aws:3.3.4 \
   /app/bronze_to_silver.py "$(date -d yesterday +%F)"
 
-# Silver → Gold (dbt trong container scheduler hoặc webserver)
+# Silver → Gold (dbt in scheduler or webserver container)
 docker compose exec airflow-scheduler bash -c \
   "cd /opt/dbt_project && dbt run --target prod --profiles-dir /opt/dbt_project && dbt test --target prod --profiles-dir /opt/dbt_project"
 ```
@@ -256,7 +256,7 @@ docker compose exec airflow-scheduler bash -c \
 vietnam_telecom_quality_monitor/
 ├── simulator/                 # BTS generator (Kafka + Schema Registry)
 ├── ksql/
-│   └── init.sql               # STREAM / TABLE ksqlDB
+│   └── init.sql               # KSQLDB STREAM / TABLE
 ├── bronze/                    # Consumer → MinIO Bronze
 ├── spark/
 │   └── bronze_to_silver.py    # PySpark Bronze → Silver (+ staging PG)
@@ -268,13 +268,11 @@ vietnam_telecom_quality_monitor/
 ├── superset/
 │   └── docker-compose-superset.yml
 ├── postgres/
-│   └── init.sql               # Schema / user cho DW
-├── note/
-├── project_plan.md
-├── phase1.md … phase4.md      # Tài liệu theo phase
+│   └── init.sql               # Schema / user for DW
+├── note/                      # project_plan, phase1–4 docs, workflow PNGs
 ├── docker-compose.yml
 ├── Readme.md
-└── .env                       # Không commit secret; tạo local
+└── .env                       # Do not commit secrets; create locally
 ```
 
 ## Data Lineage
@@ -293,32 +291,32 @@ simulator (producer)
 
 ## Key Design Decisions
 
-**Tại sao Medallion thay vì load thẳng vào DB?**
-Bronze layer giữ nguyên raw data không transform — cho phép reprocess khi schema thay đổi hoặc phát hiện bug trong transformation logic. Silver layer tách riêng cleaning logic khỏi business logic (dbt). Đây là pattern chuẩn trong production data platforms.
+**Why Medallion instead of loading straight into the database?**
+The Bronze layer keeps raw data untransformed — allowing reprocessing when schemas change or bugs are found in transformation logic. The Silver layer separates cleaning logic from business logic (dbt). This is a standard pattern in production data platforms.
 
-**Tại sao batch daily thay vì streaming toàn bộ?**
-KPI aggregation theo giờ không cần latency sub-minute. Batch daily giảm phức tạp vận hành, dễ retry khi lỗi, và phù hợp với reporting use case. KSQLDB streaming phục vụ quan sát gần real-time trên luồng Kafka.
+**Why daily batch instead of end-to-end streaming?**
+Hourly KPI aggregation does not require sub-minute latency. Daily batch reduces operational complexity, simplifies retries on failure, and fits reporting use cases. KSQLDB streaming supports near–real-time observation on the Kafka stream.
 
-**Tại sao dbt thay vì viết SQL thuần?**
-dbt tự động tạo lineage, chạy tests, và materialization rõ ràng (view/table), kèm documentation sinh ra từ model.
+**Why dbt instead of raw SQL only?**
+dbt automatically produces lineage, runs tests, and makes materializations explicit (view/table), with documentation generated from models.
 
 ## Monitoring & Observability
 
-- **Airflow UI** (`http://localhost:8082`): lịch sử DAG, log task
-- **MinIO Console** (`http://localhost:9001`): bucket, object
-- **Superset** (`http://localhost:8089`): dashboard KPI
-- **Kafka UI** (`http://localhost:8080`): nếu đã bật service `kafka-ui`
-- **FastAPI / uvicorn**: log container `api`
-- **Telegram**: khi có anomaly **CRITICAL** sau lần gọi `GET /anomalies/` (hoặc khi DAG gọi endpoint này ở cuối pipeline)
+- **Airflow UI** (`http://localhost:8082`): DAG history, task logs
+- **MinIO Console** (`http://localhost:9001`): buckets, objects
+- **Superset** (`http://localhost:8089`): KPI dashboards
+- **Kafka UI** (`http://localhost:8080`): if the `kafka-ui` service is enabled
+- **FastAPI / uvicorn**: `api` container logs
+- **Telegram**: when a **CRITICAL** anomaly exists after `GET /anomalies/` (or when the DAG calls this endpoint at the end of the pipeline)
 
 ## Performance Notes
 
-Với 30 BTS stations × ~1 event/giây:
-- Kafka throughput: ~30 msg/s (nhẹ; có thể scale lớn hơn nhiều)
-- Bronze: batch 500 bản ghi / tối đa 30s → file NDJSON theo partition giờ
-- Silver Parquet: nén tốt hơn NDJSON thô
-- Gold: cỡ hàng trăm dòng/ngày (30 trạm × 24 giờ), truy vấn đơn giản thường rất nhanh trên Postgres
+With 30 BTS stations × ~1 event/second:
+- Kafka throughput: ~30 msg/s (light; can scale much higher)
+- Bronze: batches of 500 records / max 30s → hourly-partitioned NDJSON files
+- Silver Parquet: better compression than raw NDJSON
+- Gold: on the order of hundreds of rows/day (30 stations × 24 hours); simple queries are typically very fast on Postgres
 
 ## License
 
-Chưa có file `LICENSE` trong repo. Nếu công khai mã nguồn, hãy thêm file license (ví dụ MIT) và cập nhật mục này cho đúng điều khoản bạn chọn.
+There is no `LICENSE` file in the repository yet. If you open-source the code, add a license file (for example MIT) and update this section to match the terms you choose.
